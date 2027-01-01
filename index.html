@@ -295,6 +295,7 @@ function renderRides(){
 }
 
 function renderDrivers(){
+  watchPositions();
   const list = $("driversList");
   if(!drivers.size){ list.innerHTML = '<div class="small">مفيش سواقين مسجلين</div>'; return; }
   list.innerHTML = [...drivers.entries()].map(([uid, d])=>{
