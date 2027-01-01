@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مشوار · لوحة الإدارة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --bg:#0A2540; --panel:#122A4A; --panel-2:#17345B;
+    --ink:#FFFFFF; --muted:#C7D2FE; --accent:#FFD166;
+    --violet:#5B21B6; --blue:#1D4ED8; --ok:#34D399; --warn:#FBBF24; --bad:#FFB4AB;
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:'Tajawal',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;}
+  button{font-family:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px}
+  .hidden{display:none !important}
+
+  /* ---- sign in ---- */
+  .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .gate .card{background:var(--panel);border:1px solid rgba(199,210,254,.14);
+              border-radius:26px;padding:26px;width:100%;max-width:400px;
+              box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .logo{width:68px;height:68px;border-radius:22px;margin:0 auto 14px;
+        background:linear-gradient(225deg,var(--violet),var(--blue));
+        display:flex;align-items:center;justify-content:center;font-size:32px;
+        box-shadow:0 12px 30px rgba(29,78,216,.45)}
+  h1{font-size:24px;margin:0;text-align:center;font-weight:800}
+  .sub{color:var(--muted);font-size:13px;text-align:center;margin:6px 0 22px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input{width:100%;padding:14px;border-radius:16px;font-size:15px;
+        background:rgba(255,255,255,.06);color:var(--ink);
+        border:1px solid rgba(199,210,254,.35);outline:none}
+  input:focus{border-color:var(--accent)}
+  .btn{width:100%;margin-top:20px;padding:16px;border:0;border-radius:16px;
+       background:#fff;color:#2A1170;font-size:16px;font-weight:800;cursor:pointer}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid rgba(199,210,254,.45);
+             font-weight:700;padding:11px 16px;width:auto;margin:0}
+  .err{color:var(--bad);font-size:13px;margin-top:14px;text-align:center;line-height:1.6}
+
+  /* ---- shell ---- */
+  header{display:flex;align-items:center;gap:14px;padding:16px 0 6px}
+  header .mark{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;
+               justify-content:center;font-size:22px;
+               background:linear-gradient(225deg,var(--violet),var(--blue))}
+  header h2{font-size:19px;margin:0;font-weight:800}
+  header .who{color:var(--muted);font-size:12px;margin-top:2px}
+  header .spacer{flex:1}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+  .stat{background:var(--panel);border:1px solid rgba(199,210,254,.12);border-radius:18px;padding:14px}
+  .stat .k{color:var(--muted);font-size:12px}
+  .stat .v{font-size:26px;font-weight:800;margin-top:4px}
+
+  .grid{display:grid;grid-template-columns:1.25fr .75fr;gap:14px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+  .panel{background:var(--panel);border:1px solid rgba(199,210,254,.12);
+         border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .panel h3{margin:0 0 12px;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px}
+  .panel h3 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+  #map{height:340px;border-radius:18px;overflow:hidden}
+  .leaflet-container{background:#0d1f36;font-family:inherit}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:right;color:var(--muted);font-weight:500;padding:8px 6px;
+     border-bottom:1px solid rgba(199,210,254,.15);font-size:12px}
+  td{padding:10px 6px;border-bottom:1px solid rgba(199,210,254,.08);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  .chip{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700}
+  .chip.pending{background:rgba(251,191,36,.16);color:var(--warn)}
+  .chip.offer{background:rgba(91,33,182,.35);color:#DDD6FE}
+  .chip.live{background:rgba(52,211,153,.16);color:var(--ok)}
+  .chip.done{background:rgba(199,210,254,.14);color:var(--muted)}
+  .chip.cancel{background:rgba(255,180,171,.16);color:var(--bad)}
+  .money{font-weight:800}
+  .small{color:var(--muted);font-size:11.5px}
+
+  .driver{display:flex;align-items:center;gap:12px;padding:12px 0;
+          border-bottom:1px solid rgba(199,210,254,.08)}
+  .driver:last-child{border-bottom:0}
+  .avatar{width:40px;height:40px;border-radius:13px;background:var(--panel-2);
+          display:flex;align-items:center;justify-content:center;font-size:18px}
+  .driver .name{font-weight:700;font-size:14px}
+  .driver .plate{color:var(--muted);font-size:12px}
+  .driver .spacer{flex:1}
+  .pill{font-size:11px;padding:4px 9px;border-radius:999px;font-weight:700}
+  .pill.on{background:rgba(52,211,153,.16);color:var(--ok)}
+  .pill.off{background:rgba(199,210,254,.14);color:var(--muted)}
+  .pill.susp{background:rgba(255,180,171,.16);color:var(--bad)}
+  .link{background:none;border:0;color:var(--accent);font-size:12.5px;
+        font-weight:700;cursor:pointer;padding:6px}
+
+  .price-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .note{color:var(--muted);font-size:11.5px;line-height:1.7;margin-top:10px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+         background:#1B3358;border:1px solid rgba(199,210,254,.2);color:#fff;
+         padding:12px 18px;border-radius:14px;font-size:13px;opacity:0;
+         transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- gate -->
+<div class="gate" id="gate">
+  <div class="card">
+    <div class="logo">🚕</div>
+    <h1>مشوار</h1>
+    <div class="sub">لوحة الإدارة · دخول الأدمن بس</div>
+    <form id="loginForm">
+      <label for="email">البريد الإلكتروني</label>
+      <input id="email" type="email" dir="ltr" autocomplete="username" required>
+      <label for="password">كلمة المرور</label>
+      <input id="password" type="password" dir="ltr" autocomplete="current-password" required>
+      <button class="btn" id="loginBtn" type="submit">دخول</button>
+    </form>
+    <div class="err hidden" id="gateErr"></div>
+  </div>
+</div>
+
+<!-- shell -->
+<div class="wrap hidden" id="shell">
+  <header>
+    <div class="mark">🚕</div>
+    <div>
+      <h2>لوحة الإدارة</h2>
+      <div class="who" id="who"></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="signOut">خروج</button>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="k">طلبات مفتوحة</div><div class="v" id="statOpen">0</div></div>
+    <div class="stat"><div class="k">سواقين متاحين</div><div class="v" id="statDrivers">0</div></div>
+    <div class="stat"><div class="k">مشاوير مكتملة</div><div class="v" id="statDone">0</div></div>
+    <div class="stat"><div class="k">المحصّل (جنيه)</div><div class="v" id="statMoney">0</div></div>
+  </div>
+
+  <div class="panel">
+    <h3><span class="dot"></span>الخريطة — السواقين والطلبات لحظيًا</h3>
+    <div id="map"></div>
+    <div class="note">السواقين بيتحدثوا لحظيًا من Realtime Database وقت ما يكونوا متاحين. الدبوس الكهرماني طلب مستني، واللبني مشوار جاري.</div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h3><span class="dot"></span>الطلبات</h3>
+        <table>
+          <thead><tr>
+            <th>الحالة</th><th>من ← إلى</th><th>السعر</th><th>السائق</th><th>الوقت</th>
+          </tr></thead>
+          <tbody id="ridesBody"><tr><td colspan="5" class="small">لحظة…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h3><span class="dot"></span>السواقين</h3>
+        <div id="driversList"><div class="small">لحظة…</div></div>
+      </div>
+      <div class="panel">
+        <h3><span class="dot"></span>الأسعار</h3>
+        <div class="price-row">
+          <div><label>الركوب (جنيه)</label><input id="pBase" type="number" step="0.5"></div>
+          <div><label>الكيلو (جنيه)</label><input id="pKm" type="number" step="0.5"></div>
+          <div><label>الدقيقة (جنيه)</label><input id="pMin" type="number" step="0.5"></div>
+          <div><label>الحد الأدنى (جنيه)</label><input id="pMinFare" type="number" step="0.5"></div>
+        </div>
+        <button class="btn" id="savePricing" style="margin-top:14px">حفظ الأسعار</button>
+        <div class="note" id="pricingNote">السعر المقترح للراكب بيتحسب من الأرقام دي. السائق هو اللي بيحدد السعر في الآخر.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit,
+         onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+// Public web config of the mashwar-ride-5e047 project. Nothing secret: the security
+// rules, not this file, decide what an account may read or write.
+const firebaseConfig = {
+  apiKey: "AIzaSyDLTT_Z-07_K-4P0PloyFhQVTHrOY6ShJY",
+  authDomain: "mashwar-ride-5e047.firebaseapp.com",
+  databaseURL: "https://mashwar-ride-5e047-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "mashwar-ride-5e047",
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const rtdb = getDatabase(app);
+
+const $ = (id) => document.getElementById(id);
+const gate = $("gate"), shell = $("shell"), gateErr = $("gateErr");
+
+const STATUS = {
+  pending:        ["مستني سائق", "pending"],
+  price_offered:  ["سعر معروض", "offer"],
+  accepted:       ["اتقبل", "live"],
+  driver_arrived: ["السائق وصل", "live"],
+  in_progress:    ["جاري", "live"],
+  completed:      ["خلص", "done"],
+  cancelled_by_passenger: ["اتلغى (راكب)", "cancel"],
+  cancelled_by_driver:    ["اتلغى (سائق)", "cancel"],
+  cancelled_by_admin:     ["اتلغى (إدارة)", "cancel"],
+};
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+function money(v){ return (v==null? "—" : Number(v).toFixed(0)); }
+function when(ts){
+  if(!ts) return "—";
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});
+}
+
+// ---------- map ----------
+let map, driverLayer, rideLayer;
+function initMap(){
+  if(map) return;
+  map = L.map("map",{zoomControl:true, attributionControl:true})
+         .setView([30.6684,31.4810], 11);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:19, attribution:"© OpenStreetMap contributors"
+  }).addTo(map);
+  driverLayer = L.layerGroup().addTo(map);
+  rideLayer = L.layerGroup().addTo(map);
+}
+function carIcon(){
+  return L.divIcon({className:"", iconSize:[34,34], iconAnchor:[17,17],
+    html:'<div style="width:34px;height:34px;border-radius:12px;background:linear-gradient(225deg,#5B21B6,#1D4ED8);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.45);font-size:17px">🚕</div>'});
+}
+function pinIcon(color){
+  return L.divIcon({className:"", iconSize:[18,18], iconAnchor:[9,9],
+    html:`<div style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)"></div>`});
+}
+
+// ---------- live data ----------
+let rides = [];
+let drivers = new Map();   // uid -> {profile, position}
+let unsubs = [];
+
+function renderStats(){
+  const open = rides.filter(r => ["pending","price_offered","accepted","driver_arrived","in_progress"].includes(r.status)).length;
+  const done = rides.filter(r => r.status === "completed").length;
+  const paid = rides.filter(r => r.status === "completed").reduce((s,r)=> s + (r.agreedFare||0), 0);
+  const avail = [...drivers.values()].filter(d => d.profile?.status === "active" && d.position?.online).length;
+  $("statOpen").textContent = open;
+  $("statDone").textContent = done;
+  $("statMoney").textContent = paid.toFixed(0);
+  $("statDrivers").textContent = avail;
+}
+
+function renderRides(){
+  const body = $("ridesBody");
+  if(!rides.length){ body.innerHTML = '<tr><td colspan="5" class="small">مفيش طلبات لسه</td></tr>'; return; }
+  body.innerHTML = rides.map(r=>{
+    const [label, cls] = STATUS[r.status] || [r.status, "done"];
+    const from = r.pickup?.address || "—";
+    const to = r.dropoff?.address || "—";
+    const price = r.agreedFare != null ? `<span class="money">${money(r.agreedFare)}</span>`
+                 : r.offeredFare != null ? `<span class="money">${money(r.offeredFare)}</span> <span class="small">(مقترح ${money(r.suggestedFare)})</span>`
+                 : `${money(r.suggestedFare)}`;
+    const drv = r.driverId ? (drivers.get(r.driverId)?.profile?.name || r.driverId.slice(0,6)) : "—";
+    return `<tr>
+      <td><span class="chip ${cls}">${label}</span></td>
+      <td><div>${from}</div><div class="small">← ${to}</div></td>
+      <td>${price}</td>
+      <td class="small">${drv}</td>
+      <td class="small">${when(r.createdAt)}</td>
+    </tr>`;
+  }).join("");
+  renderStats();
+}
+
+function renderDrivers(){
+  const list = $("driversList");
+  if(!drivers.size){ list.innerHTML = '<div class="small">مفيش سواقين مسجلين</div>'; return; }
+  list.innerHTML = [...drivers.entries()].map(([uid, d])=>{
+    const p = d.profile || {};
+    const st = p.status === "active"
+      ? (d.position?.online ? '<span class="pill on">متاح</span>' : '<span class="pill off">مسجل</span>')
+      : '<span class="pill susp">موقوف</span>';
+    const action = p.status === "active" ? "إيقاف" : "تفعيل";
+    return `<div class="driver">
+      <div class="avatar">🚕</div>
+      <div>
+        <div class="name">${p.name || "سائق"}</div>
+        <div class="plate">${p.vehicle?.plate || "—"} · ${p.vehicle?.model || ""}</div>
+      </div>
+      <div class="spacer"></div>
+      ${st}
+      <button class="link" data-uid="${uid}" data-next="${p.status === "active" ? "suspended" : "active"}">${action}</button>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("button.link").forEach(b=>{
+    b.onclick = async () => {
+      b.disabled = true;
+      try{
+        await setDoc(doc(db,"drivers",b.dataset.uid), {status:b.dataset.next}, {merge:true});
+        toast(b.dataset.next === "active" ? "تم تفعيل السائق" : "تم إيقاف السائق");
+      }catch(e){ toast("مقدرناش نغيّر الحالة: " + e.message); }
+      b.disabled = false;
+    };
+  });
+}
+
+function renderMap(){
+  if(!map) return;
+  driverLayer.clearLayers();
+  rideLayer.clearLayers();
+  for(const d of drivers.values()){
+    const pos = d.position;
+    if(pos && typeof pos.lat === "number"){
+      L.marker([pos.lat,pos.lng],{icon:carIcon()})
+       .bindPopup(`<b>${d.profile?.name || "سائق"}</b><br>${d.profile?.vehicle?.plate || ""}`)
+       .addTo(driverLayer);
+    }
+  }
+  for(const r of rides){
+    if(!["pending","price_offered","accepted","driver_arrived","in_progress"].includes(r.status)) continue;
+    const color = r.status === "pending" || r.status === "price_offered" ? "#FFC400" : "#60A5FA";
+    if(r.pickup) L.marker([r.pickup.lat,r.pickup.lng],{icon:pinIcon(color)})
+      .bindPopup(`${STATUS[r.status]?.[0]||r.status}<br>${r.pickup.address||""}`).addTo(rideLayer);
+  }
+}
+
+async function start(){
+  initMap();
+  // Admins only. No admins/{uid} document means no data at all: the rules would
+  // refuse the reads anyway, so the page says so plainly instead of showing zeros.
+  const adminSnap = await getDoc(doc(db,"admins",auth.currentUser.uid));
+  if(!adminSnap.exists()){
+    await signOut(auth);
+    gate.classList.remove("hidden"); shell.classList.add("hidden");
+    gateErr.classList.remove("hidden");
+    gateErr.textContent = "الحساب ده مش أدمن. لازم يتعمل له مستند في admins/{uid} من الكونسول الأول.";
+    return;
+  }
+  gate.classList.add("hidden"); shell.classList.remove("hidden");
+  $("who").textContent = auth.currentUser.email;
+
+  unsubs.push(onSnapshot(query(collection(db,"rides"), orderBy("createdAt","desc"), limit(50)), snap=>{
+    rides = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderRides(); renderMap();
+  }, err=> toast("قراءة الطلبات: " + err.message)));
+
+  unsubs.push(onSnapshot(collection(db,"users"), snap=>{
+    snap.docs.forEach(d=>{
+      const v = d.data();
+      if(v.role !== "driver") return;
+      const cur = drivers.get(d.id) || {};
+      drivers.set(d.id, {...cur, profile: {...(cur.profile||{}), ...v}});
+    });
+    renderDrivers(); renderMap(); renderStats();
+  }, err=> toast("قراءة المستخدمين: " + err.message)));
+
+  unsubs.push(onSnapshot(collection(db,"drivers"), snap=>{
+    snap.docs.forEach(d=>{
+      const cur = drivers.get(d.id) || {};
+      drivers.set(d.id, {...cur, profile: {...(cur.profile||{}), ...d.data()}});
+    });
+    renderDrivers(); renderMap(); renderStats();
+  }, err=> toast("قراءة السواقين: " + err.message)));
+
+  onValue(ref(rtdb,"locations"), snap=>{
+    const all = snap.val() || {};
+    for(const [uid,pos] of Object.entries(all)){
+      const cur = drivers.get(uid) || {};
+      drivers.set(uid, {...cur, position: pos});
+    }
+    renderDrivers(); renderMap(); renderStats();
+  }, err=> toast("قراءة المواقع: " + err.message));
+
+  const pricingSnap = await getDoc(doc(db,"config","pricing"));
+  if(pricingSnap.exists()){
+    const p = pricingSnap.data();
+    $("pBase").value = p.baseFare; $("pKm").value = p.perKm;
+    $("pMin").value = p.perMinute; $("pMinFare").value = p.minFare;
+    $("pricingNote").textContent =
+      `الإصدار الحالي ${p.version}. لو غيّرت أي رقم لازم الإصدار يزيد، عشان المشاوير الجديدة تتقبل.`;
+  }
+}
+
+$("savePricing").onclick = async () => {
+  const btn = $("savePricing");
+  btn.disabled = true;
+  try{
+    const cur = await getDoc(doc(db,"config","pricing"));
+    const version = (cur.exists() ? (cur.data().version || 1) : 1) + 1;
+    await setDoc(doc(db,"config","pricing"), {
+      baseFare: Number($("pBase").value), perKm: Number($("pKm").value),
+      perMinute: Number($("pMin").value), minFare: Number($("pMinFare").value),
+      currency: "EGP", version, updatedAt: serverTimestamp(),
+    });
+    toast("الأسعار اتحفظت · إصدار " + version);
+    $("pricingNote").textContent = `الإصدار الحالي ${version}.`;
+  }catch(e){ toast("مقدرناش نحفظ: " + e.message); }
+  btn.disabled = false;
+};
+
+$("loginForm").onsubmit = async (e)=>{
+  e.preventDefault();
+  const btn = $("loginBtn");
+  btn.disabled = true; gateErr.classList.add("hidden");
+  try{
+    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+  }catch(err){
+    gateErr.classList.remove("hidden");
+    gateErr.textContent = "الدخول فشل: " + (err.code || err.message);
+  }
+  btn.disabled = false;
+};
+
+$("signOut").onclick = async ()=>{
+  unsubs.forEach(u=>u());
+  unsubs = [];
+  await signOut(auth);
+  location.reload();
+};
+
+onAuthStateChanged(auth, (user)=>{
+  if(user){ start(); }
+  else { gate.classList.remove("hidden"); shell.classList.add("hidden"); }
+});
+</script>
+</body>
+</html>
