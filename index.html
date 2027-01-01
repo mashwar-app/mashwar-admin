@@ -388,7 +388,7 @@ async function start(){
       const cur = drivers.get(d.id) || {};
       drivers.set(d.id, {...cur, profile: {...(cur.profile||{}), ...v}});
     });
-    renderDrivers(); renderMap(); renderStats();
+    renderDrivers(); renderRides(); renderMap(); renderStats();
   }, err=> toast("قراءة المستخدمين: " + err.message)));
 
   unsubs.push(onSnapshot(collection(db,"drivers"), snap=>{
@@ -396,7 +396,7 @@ async function start(){
       const cur = drivers.get(d.id) || {};
       drivers.set(d.id, {...cur, profile: {...(cur.profile||{}), ...d.data()}});
     });
-    renderDrivers(); renderMap(); renderStats();
+    renderDrivers(); renderRides(); renderMap(); renderStats();
     watchPositions();
   }, err=> toast("قراءة السواقين: " + err.message)));
 
