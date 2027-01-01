@@ -259,6 +259,7 @@ function pinIcon(color){
 let rides = [];
 let drivers = new Map();   // uid -> {profile, position}
 let unsubs = [];
+const posSubs = new Map(); // uid -> RTDB unsubscribe
 
 function renderStats(){
   const open = rides.filter(r => ["pending","price_offered","accepted","driver_arrived","in_progress"].includes(r.status)).length;
@@ -345,6 +346,18 @@ function renderMap(){
   }
 }
 
+function watchPositions(){
+  for(const uid of drivers.keys()){
+    if(posSubs.has(uid)) continue;
+    const un = onValue(ref(rtdb, "locations/" + uid), snap=>{
+      const cur = drivers.get(uid) || {};
+      drivers.set(uid, {...cur, position: snap.val()});
+      renderDrivers(); renderMap(); renderStats();
+    }, err=> toast("قراءة موقع سائق: " + err.message));
+    posSubs.set(uid, un);
+  }
+}
+
 async function start(){
   initMap();
   // Admins only. No admins/{uid} document means no data at all: the rules would
@@ -359,6 +372,8 @@ async function start(){
   }
   gate.classList.add("hidden"); shell.classList.remove("hidden");
   $("who").textContent = auth.currentUser.email;
+  // Leaflet measures the container when it is first created; it was hidden until now.
+  setTimeout(()=>{ if(map) map.invalidateSize(); }, 400);
 
   unsubs.push(onSnapshot(query(collection(db,"rides"), orderBy("createdAt","desc"), limit(50)), snap=>{
     rides = snap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -381,16 +396,12 @@ async function start(){
       drivers.set(d.id, {...cur, profile: {...(cur.profile||{}), ...d.data()}});
     });
     renderDrivers(); renderMap(); renderStats();
+    watchPositions();
   }, err=> toast("قراءة السواقين: " + err.message)));
 
-  onValue(ref(rtdb,"locations"), snap=>{
-    const all = snap.val() || {};
-    for(const [uid,pos] of Object.entries(all)){
-      const cur = drivers.get(uid) || {};
-      drivers.set(uid, {...cur, position: pos});
-    }
-    renderDrivers(); renderMap(); renderStats();
-  }, err=> toast("قراءة المواقع: " + err.message));
+  // One listener per driver: the database rules let a signed-in account read a
+  // single driver's position, not the whole locations node.
+  watchPositions();
 
   const pricingSnap = await getDoc(doc(db,"config","pricing"));
   if(pricingSnap.exists()){
@@ -434,6 +445,7 @@ $("loginForm").onsubmit = async (e)=>{
 
 $("signOut").onclick = async ()=>{
   unsubs.forEach(u=>u());
+  posSubs.forEach(u=>u()); posSubs.clear();
   unsubs = [];
   await signOut(auth);
   location.reload();
